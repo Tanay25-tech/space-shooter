@@ -1,6 +1,8 @@
 name: Generate Keystore
+
 on:
   workflow_dispatch:
+
 jobs:
   keygen:
     runs-on: ubuntu-latest
@@ -10,10 +12,12 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+
       - name: Generate Keystore and Base64
         run: |
           keytool -genkey -v -keystore release.keystore -alias spacekey -keyalg RSA -keysize 2048 -validity 10000 -storepass SpacePass123 -keypass SpacePass123 -dname "CN=Tanay25-tech, OU=Dev, O=SpaceShooter, L=Kolkata, S=WB, C=IN"
           base64 -w 0 release.keystore > keystore_base64.txt
+
       - name: Upload Keystore Files
         uses: actions/upload-artifact@v4
         with:
