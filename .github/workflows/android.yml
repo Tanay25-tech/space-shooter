@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Play Store AAB & APK
 
 on:
   push:
@@ -24,20 +24,33 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Capacitor and Build Android Project
+      - name: Install Capacitor and Sync Android
         run: |
           npm install
           npx cap add android
           npx cap sync
 
-      - name: Build Debug APK
+      - name: Configure Target SDK 35 (Play Store Requirement)
+        run: |
+          sed -i 's/targetSdkVersion = .*/targetSdkVersion = 35/g' android/variables.gradle || true
+          sed -i 's/compileSdkVersion = .*/compileSdkVersion = 35/g' android/variables.gradle || true
+
+      - name: Decode Keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/release.keystore
+
+      - name: Build Signed Release AAB
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew bundleRelease \
+            -Pandroid.injected.signing.store.file=release.keystore \
+            -Pandroid.injected.signing.store.password="${{ secrets.KEYSTORE_PASSWORD }}" \
+            -Pandroid.injected.signing.key.alias="${{ secrets.KEY_ALIAS }}" \
+            -Pandroid.injected.signing.key.password="${{ secrets.KEY_PASSWORD }}"
 
-      - name: Upload APK Artifact
+      - name: Upload Signed Play Store AAB
         uses: actions/upload-artifact@v4
         with:
-          name: Space-Shooter-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Space-Shooter-PlayStore-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
