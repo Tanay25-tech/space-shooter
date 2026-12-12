@@ -1,35 +1,48 @@
-name: Build Play Store AAB & APK
+name: Build Play Store AAB
+
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
-jobs
+
+jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
+
       - name: Install Capacitor and Sync Android
         run: |
           npm install
           npx cap add android
           npx cap sync
-      - name: Configure Target SDK 35 (Play Store Requirement)
+
+      - name: Configure Target SDK 35
         run: |
           sed -i 's/targetSdkVersion = .*/targetSdkVersion = 35/g' android/variables.gradle || true
           sed -i 's/compileSdkVersion = .*/compileSdkVersion = 35/g' android/variables.gradle || true
+
       - name: Decode Keystore
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/release.keystore
+          if [ -z "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "Error: KEYSTORE_BASE64 secret is missing!"
+            exit 1
+          fi
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\n\r ' | base64 -d > android/app/release.keystore
+
       - name: Build Signed Release AAB
         run: |
           cd android
@@ -39,6 +52,7 @@ jobs
             -Pandroid.injected.signing.store.password="${{ secrets.KEYSTORE_PASSWORD }}" \
             -Pandroid.injected.signing.key.alias="${{ secrets.KEY_ALIAS }}" \
             -Pandroid.injected.signing.key.password="${{ secrets.KEY_PASSWORD }}"
+
       - name: Upload Signed Play Store AAB
         uses: actions/upload-artifact@v4
         with:
