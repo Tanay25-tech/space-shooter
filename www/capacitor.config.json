@@ -1,0 +1,6 @@
+{
+  "appId": "com.tanay25tech.spaceshooter",
+  "appName": "Space Shooter",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
