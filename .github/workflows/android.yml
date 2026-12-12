@@ -24,16 +24,19 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Capacitor and Sync Android
+      - name: Install Capacitor and Generate Icons
         run: |
           npm install
+          npm install -D @capacitor/assets
           npx cap add android
+          npx capacitor-assets generate --android
           npx cap sync
 
-      - name: Configure Target SDK 35
+      - name: Configure Target SDK 35 & Portrait Lock
         run: |
           sed -i 's/targetSdkVersion = .*/targetSdkVersion = 35/g' android/variables.gradle || true
           sed -i 's/compileSdkVersion = .*/compileSdkVersion = 35/g' android/variables.gradle || true
+          sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="portrait"/g' android/app/src/main/AndroidManifest.xml
 
       - name: Decode Keystore
         env:
