@@ -1,3 +1,40 @@
+name: Build Play Store AAB
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Capacitor and Sync Android
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync
+
+      - name: Configure Target SDK 35
+        run: |
+          sed -i 's/targetSdkVersion = .*/targetSdkVersion = 35/g' android/variables.gradle || true
+          sed -i 's/compileSdkVersion = .*/compileSdkVersion = 35/g' android/variables.gradle || true
+
       - name: Decode Keystore
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -7,3 +44,23 @@
             exit 1
           fi
           printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > android/app/release.keystore
+
+      - name: Build Signed Release AAB
+        env:
+          STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS_NAME: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew bundleRelease \
+            -Pandroid.injected.signing.store.file=release.keystore \
+            -Pandroid.injected.signing.store.password="$STORE_PASS" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS_NAME" \
+            -Pandroid.injected.signing.key.password="$KEY_PASS"
+
+      - name: Upload Signed Play Store AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: Space-Shooter-PlayStore-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
